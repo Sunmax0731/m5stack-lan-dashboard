@@ -1,0 +1,18 @@
+.tmp-pdf/
+
+# Workspace-local notes and templates not part of this project
+AI_PRODUCT_DEV_START_TEMPLATE.md
+
+# PlatformIO / VS Code
+M5Stack/.pio/
+M5Stack/.vscode/.browse.c_cpp.db*
+M5Stack/.vscode/c_cpp_properties.json
+M5Stack/.vscode/ipch/
+M5Stack/.vscode/launch.json
+
+# Local secrets
+M5Stack/src/network_config.h
+
+# Node
+LANWebApi/node_modules/
+

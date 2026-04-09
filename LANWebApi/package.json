@@ -1,0 +1,13 @@
+{
+  "name": "lan-web-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebSocket dashboard for M5Stack Core2 IMU streaming",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}

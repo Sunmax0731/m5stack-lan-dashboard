@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IMU Live Dashboard</title>
+  <style>
+    :root {
+      --panel: #fffdf7;
+      --ink: #1c2b2d;
+      --accent: #0f766e;
+      --accent-2: #d97706;
+      --line: #d9d1bf;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #f9f4e9, #e7efe8 45%, #edf0f4);
+      color: var(--ink);
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 40px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 34px;
+    }
+    p {
+      margin: 0 0 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .stack {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+      align-self: start;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(28, 43, 45, 0.08);
+    }
+    .hidden {
+      display: none !important;
+    }
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .label {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      opacity: 0.68;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--accent-2);
+    }
+    button.tab-button {
+      background: rgba(15, 118, 110, 0.12);
+      color: var(--ink);
+    }
+    button.tab-button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 14px;
+    }
+    .scroll-pre {
+      height: 96px;
+      overflow: auto;
+      padding-right: 8px;
+    }
+    .json-card {
+      padding: 14px 16px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .copy-button {
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .scene {
+      perspective: 900px;
+      min-height: 360px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at center, rgba(15, 118, 110, 0.08), transparent 48%),
+        linear-gradient(180deg, #fbfaf5, #eef3f0);
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+    }
+    .ground {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(17, 49, 52, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 49, 52, 0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+      transform: rotateX(65deg) scale(1.8);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .cube-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: grid;
+      place-items: center;
+      transform-style: preserve-3d;
+    }
+    .cube {
+      position: relative;
+      width: 130px;
+      height: 130px;
+      transform-style: preserve-3d;
+      transition: transform 0.03s linear;
+    }
+    .face {
+      position: absolute;
+      inset: 0;
+      border: 2px solid rgba(28, 43, 45, 0.28);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      color: #113134;
+      background: rgba(255,255,255,0.84);
+      backdrop-filter: blur(4px);
+    }
+    .front  { transform: translateZ(65px); background: rgba(15, 118, 110, 0.28); }
+    .back   { transform: rotateY(180deg) translateZ(65px); }
+    .right  { transform: rotateY(90deg) translateZ(65px); }
+    .left   { transform: rotateY(-90deg) translateZ(65px); }
+    .top    { transform: rotateX(90deg) translateZ(65px); background: rgba(217, 119, 6, 0.22); }
+    .bottom { transform: rotateX(-90deg) translateZ(65px); }
+    .touch-map {
+      position: relative;
+      width: min(100%, 320px);
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(rgba(17, 49, 52, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 49, 52, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #fbfaf5, #eef3f0);
+      background-size: 40px 40px, 40px 40px, auto;
+      overflow: hidden;
+    }
+    .touch-map::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(17, 49, 52, 0.15);
+    }
+    .touch-map::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(17, 49, 52, 0.15);
+    }
+    .touch-point {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #d97706;
+      box-shadow: 0 0 0 6px rgba(217, 119, 6, 0.18);
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      transition: left 0.05s linear, top 0.05s linear, opacity 0.08s linear;
+    }
+    .level-meter {
+      position: relative;
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(17, 49, 52, 0.08);
+    }
+    .level-fill,
+    .level-peak {
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-radius: 999px;
+    }
+    .level-fill {
+      width: 0%;
+      background: linear-gradient(90deg, #0f766e, #d97706);
+      transition: width 0.06s linear;
+    }
+    .level-peak {
+      width: 0%;
+      background: rgba(28, 43, 45, 0.16);
+      transition: width 0.08s linear;
+    }
+    .history-canvas {
+      width: 100%;
+      height: 180px;
+      display: block;
+      border-radius: 18px;
+      background:
+        linear-gradient(rgba(17, 49, 52, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #fbfaf5, #eef3f0);
+      background-size: 100% 36px, auto;
+      border: 1px solid var(--line);
+    }
+    .touch-map-wrap {
+      display: grid;
+      place-items: center;
+    }
+    .section-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(120px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 920px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .section-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>M5Stack Sensor Live Dashboard</h1>
+    <p>WebSocket streaming from M5Stack over LAN. Core2 and Gray are supported with device-specific sensors reflected in real time.</p>
+
+    <div class="row">
+      <button id="refreshMetrics">Refresh server status</button>
+      <button id="requestStatus" class="secondary">Run /api/status</button>
+    </div>
+
+    <div class="tabs">
+      <button id="tabCore2" class="tab-button active">Core2</button>
+      <button id="tabGray" class="tab-button">GRAY</button>
+    </div>
+
+    <div class="grid">
+      <div class="stack">
+        <div class="card scene">
+          <div class="ground"></div>
+          <div class="cube-wrap" id="cubeWrap">
+            <div class="cube" id="cube">
+              <div class="face front">TOP</div>
+              <div class="face back">BACK</div>
+              <div class="face right">R</div>
+              <div class="face left">L</div>
+              <div class="face top">UP</div>
+              <div class="face bottom">DOWN</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="label">Acceleration</div>
+          <div class="section-grid">
+            <div><div class="label">Accel X</div><div class="value" id="accX">0.00</div></div>
+            <div><div class="label">Accel Y</div><div class="value" id="accY">0.00</div></div>
+            <div><div class="label">Accel Z</div><div class="value" id="accZ">0.00</div></div>
+          </div>
+          <canvas class="history-canvas" id="accelHistoryCanvas" width="720" height="180"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="label">Gyroscope</div>
+          <div class="section-grid">
+            <div><div class="label">Gyro X</div><div class="value" id="gyroX">0.00</div></div>
+            <div><div class="label">Gyro Y</div><div class="value" id="gyroY">0.00</div></div>
+            <div><div class="label">Gyro Z</div><div class="value" id="gyroZ">0.00</div></div>
+          </div>
+          <canvas class="history-canvas" id="gyroHistoryCanvas" width="720" height="180"></canvas>
+        </div>
+
+        <div class="card" id="magSection">
+          <div class="label">Magnetometer</div>
+          <div class="section-grid">
+            <div><div class="label">Mag X</div><div class="value" id="magX">-</div></div>
+            <div><div class="label">Mag Y</div><div class="value" id="magY">-</div></div>
+            <div><div class="label">Mag Z</div><div class="value" id="magZ">-</div></div>
+          </div>
+          <canvas class="history-canvas" id="magHistoryCanvas" width="720" height="180"></canvas>
+        </div>
+
+        <div class="card" id="micSection">
+          <div class="label">Microphone</div>
+          <div class="section-grid">
+            <div><div class="label">Mic Level</div><div class="value" id="micLevel">0.000</div></div>
+            <div><div class="label">Mic Peak</div><div class="value" id="micPeak">0.000</div></div>
+            <div>
+              <div class="label">Mic Meter</div>
+              <div class="level-meter">
+                <div class="level-peak" id="micPeakBar"></div>
+                <div class="level-fill" id="micLevelBar"></div>
+              </div>
+            </div>
+          </div>
+          <canvas class="history-canvas" id="micHistoryCanvas" width="720" height="180"></canvas>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card mini-grid" id="featureSummarySection">
+          <div><div class="label">Device</div><div class="value" id="deviceName" style="font-size:18px;">-</div></div>
+          <div><div class="label">Calibrated</div><div class="value" id="calibratedValue">false</div></div>
+          <div><div class="label">Updated</div><div class="value" id="imuUpdatedAt" style="font-size:18px;">-</div></div>
+          <div><div class="label">Move X</div><div class="value" id="moveX">0.00</div></div>
+          <div><div class="label">Move Y</div><div class="value" id="moveY">0.00</div></div>
+          <div id="touchSupportCard"><div class="label">Touch</div><div class="value" id="touchSupport">-</div></div>
+          <div id="micSupportCard"><div class="label">Mic</div><div class="value" id="micSupport">-</div></div>
+          <div id="magSupportCard"><div class="label">Mag</div><div class="value" id="magSupport">-</div></div>
+        </div>
+
+        <div class="card mini-grid">
+          <div><div class="label">Battery</div><div class="value" id="batteryLevel">-</div></div>
+          <div><div class="label">Battery Voltage</div><div class="value" id="batteryVoltage">-</div></div>
+          <div><div class="label">Charging</div><div class="value" id="batteryCharging">-</div></div>
+          <div><div class="label">Last Button Event</div><div class="value" id="lastButtonEvent" style="font-size:18px;">none</div></div>
+          <div><div class="label">BtnA / B</div><div class="value" id="buttonAB">0 / 0</div></div>
+          <div><div class="label">BtnC / PWR</div><div class="value" id="buttonCPwr">0 / 0</div></div>
+          <div><div class="label">API health</div><div class="value" id="healthValue">-</div></div>
+          <div><div class="label">Total requests</div><div class="value" id="totalRequestsValue">-</div></div>
+          <div><div class="label">Last access time</div><div class="value" id="lastAccessValue" style="font-size:18px;">-</div></div>
+          <div><div class="label">Last client IP</div><div class="value" id="lastClientValue" style="font-size:18px;">-</div></div>
+        </div>
+
+        <div class="card" id="touchSection">
+          <div class="label">Touch</div>
+          <div class="section-grid">
+            <div><div class="label">Touch Count</div><div class="value" id="touchCount">0</div></div>
+            <div><div class="label">Touch Position</div><div class="value" id="touchPosition" style="font-size:18px;">-</div></div>
+            <div><div class="label">Touch Gesture</div><div class="value" id="touchGesture" style="font-size:18px;">idle</div></div>
+          </div>
+          <div class="touch-map-wrap">
+            <div class="touch-map" id="touchMap">
+              <div class="touch-point" id="touchPoint"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card json-card">
+          <div class="card-head">
+            <div class="label">Metrics JSON</div>
+            <button class="copy-button" id="copyMetricsJson">Copy JSON</button>
+          </div>
+          <pre class="scroll-pre" id="metricsJson">waiting for websocket...</pre>
+        </div>
+
+        <div class="card json-card">
+          <div class="card-head">
+            <div class="label">Manual request result</div>
+            <button class="copy-button" id="copyStatusJson">Copy JSON</button>
+          </div>
+          <pre class="scroll-pre" id="statusJson">not requested yet</pre>
+        </div>
+
+        <div class="card json-card">
+          <div class="card-head">
+            <div class="label">Latest Device State JSON</div>
+            <button class="copy-button" id="copyImuJson">Copy JSON</button>
+          </div>
+          <pre class="scroll-pre" id="imuJson">waiting for websocket...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const historyLimit = 180;
+    const deviceData = {
+      core2: null,
+      gray: null
+    };
+    const histories = {
+      core2: createDeviceHistory(),
+      gray: createDeviceHistory()
+    };
+    let selectedDevice = "core2";
+    const orientationState = { pitch: 0, roll: 0, yaw: 0 };
+    const motionState = { x: 0, y: 0, vx: 0, vy: 0, lastTs: null };
+    let socket;
+
+    function createDeviceHistory() {
+      return {
+        mic: [],
+        micPeak: [],
+        accel: { x: [], y: [], z: [] },
+        gyro: { x: [], y: [], z: [] },
+        mag: { x: [], y: [], z: [] }
+      };
+    }
+
+    function setText(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function applyDeadzone(value, threshold) {
+      return Math.abs(value) < threshold ? 0 : value;
+    }
+
+    function updateMetrics(metrics) {
+      if (!metrics) return;
+      setText("healthValue", "RUNNING");
+      setText("totalRequestsValue", metrics.totalRequests ?? "-");
+      setText("lastAccessValue", metrics.lastAccessAt ?? "-");
+      setText("lastClientValue", metrics.lastClientIp ?? "-");
+      document.getElementById("metricsJson").textContent = JSON.stringify(metrics, null, 2);
+    }
+
+    function resetMotionState() {
+      orientationState.pitch = 0;
+      orientationState.roll = 0;
+      orientationState.yaw = 0;
+      motionState.x = 0;
+      motionState.y = 0;
+      motionState.vx = 0;
+      motionState.vy = 0;
+      motionState.lastTs = null;
+    }
+
+    function updateCube(imu) {
+      const ax = applyDeadzone(imu.accel?.x ?? 0, 0.03);
+      const ay = applyDeadzone(imu.accel?.y ?? 0, 0.03);
+      const az = imu.accel?.z ?? 1.0;
+      const gx = applyDeadzone(imu.gyro?.x ?? 0, 0.8);
+      const gy = applyDeadzone(imu.gyro?.y ?? 0, 0.8);
+      const gz = applyDeadzone(imu.gyro?.z ?? 0, 0.8);
+      const hasMag = Boolean(imu.features?.mag && imu.mag?.available);
+
+      const now = Date.now();
+      const dt = motionState.lastTs ? Math.min((now - motionState.lastTs) / 1000, 0.05) : 0.016;
+      motionState.lastTs = now;
+
+      const pitchAccel = Math.atan2(ax, Math.sqrt((ay * ay) + (az * az))) * 180 / Math.PI;
+      const rollAccel = Math.atan2(ay, Math.sqrt((ax * ax) + (az * az))) * 180 / Math.PI;
+
+      orientationState.pitch += gx * dt;
+      orientationState.roll += gy * dt;
+      orientationState.yaw += gz * dt;
+
+      orientationState.pitch = (orientationState.pitch * 0.9) + (clamp(pitchAccel * 0.7, -55, 55) * 0.1);
+      orientationState.roll = (orientationState.roll * 0.9) + (clamp(rollAccel * 0.7, -55, 55) * 0.1);
+      orientationState.yaw = clamp(orientationState.yaw * 0.995, -85, 85);
+      if (hasMag) {
+        const heading = Math.atan2(imu.mag.y ?? 0, imu.mag.x ?? 0) * 180 / Math.PI;
+        orientationState.yaw = (orientationState.yaw * 0.92) + (clamp(heading, -180, 180) * 0.08);
+      }
+
+      motionState.vx += ax * 22 * dt;
+      motionState.vy += ay * 22 * dt;
+      motionState.vx *= 0.9;
+      motionState.vy *= 0.9;
+      motionState.x = clamp((motionState.x + motionState.vx), -70, 70);
+      motionState.y = clamp((motionState.y + motionState.vy), -70, 70);
+      motionState.x *= 0.985;
+      motionState.y *= 0.985;
+
+      document.getElementById("cubeWrap").style.transform =
+        `translate3d(${motionState.x}px, ${motionState.y}px, 0)`;
+      document.getElementById("cube").style.transform =
+        `rotateX(${-orientationState.pitch}deg) rotateY(${orientationState.yaw}deg) rotateZ(${orientationState.roll}deg)`;
+      setText("moveX", motionState.x.toFixed(2));
+      setText("moveY", motionState.y.toFixed(2));
+    }
+
+    function pushHistory(target, value) {
+      target.push(value);
+      if (target.length > historyLimit) {
+        target.shift();
+      }
+    }
+
+    function drawMicHistory(series, peakSeries) {
+      const canvas = document.getElementById("micHistoryCanvas");
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.strokeStyle = "rgba(28, 43, 45, 0.12)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 5; i += 1) {
+        const y = (height / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      const drawSeries = (series, color, lineWidth) => {
+        if (series.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        series.forEach((value, index) => {
+          const x = (index / (historyLimit - 1)) * width;
+          const y = height - (Math.max(0, Math.min(1, value)) * (height - 8)) - 4;
+          if (index === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+      };
+
+      drawSeries(peakSeries, "rgba(217, 119, 6, 0.35)", 2);
+      drawSeries(series, "#0f766e", 3);
+    }
+
+    function drawAxisHistory(canvasId, seriesMap, range, colors) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.strokeStyle = "rgba(28, 43, 45, 0.12)";
+      ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach((ratio) => {
+        const y = height * ratio;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      });
+
+      const drawSeries = (series, color) => {
+        if (series.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        series.forEach((value, index) => {
+          const x = (index / (historyLimit - 1)) * width;
+          const normalized = (Math.max(-range, Math.min(range, value)) + range) / (range * 2);
+          const y = height - (normalized * (height - 8)) - 4;
+          if (index === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+      };
+
+      drawSeries(seriesMap.x, colors.x);
+      drawSeries(seriesMap.y, colors.y);
+      drawSeries(seriesMap.z, colors.z);
+    }
+
+    function getSelectedImu() {
+      return deviceData[selectedDevice];
+    }
+
+    function setHidden(id, hidden) {
+      document.getElementById(id).classList.toggle("hidden", hidden);
+    }
+
+    function updateImu(imu) {
+      if (!imu) return;
+      const history = histories[selectedDevice];
+      const hasTouch = Boolean(imu.features?.touch && imu.touch?.available);
+      const hasMic = Boolean(imu.features?.mic && imu.mic?.available);
+      const hasMag = Boolean(imu.features?.mag && imu.mag?.available);
+
+      setHidden("touchSection", !hasTouch);
+      setHidden("micSection", !hasMic);
+      setHidden("magSection", !hasMag);
+      setHidden("touchSupportCard", !imu.features?.touch);
+      setHidden("micSupportCard", !imu.features?.mic);
+      setHidden("magSupportCard", !imu.features?.mag);
+
+      setText("deviceName", imu.device ?? "-");
+      setText("touchSupport", imu.features?.touch ? "YES" : "NO");
+      setText("micSupport", imu.features?.mic ? "YES" : "NO");
+      setText("magSupport", imu.features?.mag ? "YES" : "NO");
+      setText("accX", (imu.accel?.x ?? 0).toFixed(2));
+      setText("accY", (imu.accel?.y ?? 0).toFixed(2));
+      setText("accZ", (imu.accel?.z ?? 0).toFixed(2));
+      setText("gyroX", (imu.gyro?.x ?? 0).toFixed(2));
+      setText("gyroY", (imu.gyro?.y ?? 0).toFixed(2));
+      setText("gyroZ", (imu.gyro?.z ?? 0).toFixed(2));
+      if (imu.features?.mag && imu.mag?.available) {
+        setText("magX", (imu.mag?.x ?? 0).toFixed(2));
+        setText("magY", (imu.mag?.y ?? 0).toFixed(2));
+        setText("magZ", (imu.mag?.z ?? 0).toFixed(2));
+      } else {
+        setText("magX", "-");
+        setText("magY", "-");
+        setText("magZ", "-");
+      }
+      pushHistory(history.accel.x, imu.accel?.x ?? 0);
+      pushHistory(history.accel.y, imu.accel?.y ?? 0);
+      pushHistory(history.accel.z, imu.accel?.z ?? 0);
+      pushHistory(history.gyro.x, imu.gyro?.x ?? 0);
+      pushHistory(history.gyro.y, imu.gyro?.y ?? 0);
+      pushHistory(history.gyro.z, imu.gyro?.z ?? 0);
+      pushHistory(history.mag.x, imu.features?.mag ? (imu.mag?.x ?? 0) : 0);
+      pushHistory(history.mag.y, imu.features?.mag ? (imu.mag?.y ?? 0) : 0);
+      pushHistory(history.mag.z, imu.features?.mag ? (imu.mag?.z ?? 0) : 0);
+      drawAxisHistory("accelHistoryCanvas", history.accel, 1.5, {
+        x: "#0f766e",
+        y: "#d97706",
+        z: "#2563eb"
+      });
+      drawAxisHistory("gyroHistoryCanvas", history.gyro, 180, {
+        x: "#0f766e",
+        y: "#d97706",
+        z: "#2563eb"
+      });
+      drawAxisHistory("magHistoryCanvas", history.mag, 200, {
+        x: "#0f766e",
+        y: "#d97706",
+        z: "#2563eb"
+      });
+      setText("calibratedValue", String(imu.calibrated ?? false));
+      setText("imuUpdatedAt", imu.updatedAt ?? "-");
+      const batteryLevel = imu.battery?.level;
+      const batteryVoltage = imu.battery?.voltageMv;
+      setText("batteryLevel", Number.isFinite(batteryLevel) && batteryLevel >= 0 ? `${batteryLevel}%` : "-");
+      setText("batteryVoltage", Number.isFinite(batteryVoltage) && batteryVoltage >= 0 ? `${(batteryVoltage / 1000).toFixed(2)}V` : "-");
+      setText("batteryCharging", imu.battery?.status ?? "-");
+      setText("touchCount", hasTouch ? String(imu.touch?.count ?? 0) : "-");
+      setText("touchPosition",
+        hasTouch && (imu.touch?.count ?? 0) > 0 ? `${imu.touch?.x ?? "-"}, ${imu.touch?.y ?? "-"}` : (hasTouch ? "-" : "unsupported"));
+      setText("touchGesture", hasTouch ? (imu.touch?.gesture ?? "idle") : "unsupported");
+      setText("lastButtonEvent", imu.buttons?.lastEvent ?? "none");
+      setText("buttonAB", `${imu.buttons?.aCount ?? 0} / ${imu.buttons?.bCount ?? 0}`);
+      setText("buttonCPwr", `${imu.buttons?.cCount ?? 0} / ${imu.buttons?.pwrCount ?? 0}`);
+      const micLevel = hasMic ? (imu.mic?.level ?? 0) : 0;
+      const micPeak = hasMic ? (imu.mic?.peak ?? 0) : 0;
+      setText("micLevel", hasMic ? micLevel.toFixed(3) : "-");
+      setText("micPeak", hasMic ? micPeak.toFixed(3) : "-");
+      document.getElementById("micLevelBar").style.width = `${Math.max(0, Math.min(100, micLevel * 100))}%`;
+      document.getElementById("micPeakBar").style.width = `${Math.max(0, Math.min(100, micPeak * 100))}%`;
+      pushHistory(history.mic, micLevel);
+      pushHistory(history.micPeak, micPeak);
+      drawMicHistory(history.mic, history.micPeak);
+
+      const touchPoint = document.getElementById("touchPoint");
+      const mapWidth = 320;
+      const mapHeight = 240;
+      if (hasTouch && (imu.touch?.count ?? 0) > 0 && (imu.touch?.x ?? -1) >= 0 && (imu.touch?.y ?? -1) >= 0) {
+        const left = Math.max(0, Math.min(100, (imu.touch.x / mapWidth) * 100));
+        const top = Math.max(0, Math.min(100, (imu.touch.y / mapHeight) * 100));
+        touchPoint.style.left = `${left}%`;
+        touchPoint.style.top = `${top}%`;
+        touchPoint.style.opacity = "1";
+      } else {
+        touchPoint.style.opacity = "0";
+      }
+      document.getElementById("imuJson").textContent = JSON.stringify(imu, null, 2);
+      updateCube(imu);
+    }
+
+    function renderSelectedDevice() {
+      const imu = getSelectedImu();
+      if (!imu) {
+        setHidden("touchSection", false);
+        setHidden("micSection", false);
+        setHidden("magSection", false);
+        setHidden("touchSupportCard", false);
+        setHidden("micSupportCard", false);
+        setHidden("magSupportCard", false);
+        return;
+      }
+      resetMotionState();
+      updateImu(imu);
+      document.getElementById("tabCore2").classList.toggle("active", selectedDevice === "core2");
+      document.getElementById("tabGray").classList.toggle("active", selectedDevice === "gray");
+    }
+
+    function setSelectedDevice(deviceKey) {
+      selectedDevice = deviceKey;
+      renderSelectedDevice();
+    }
+
+    function connectWebSocket() {
+      const protocol = location.protocol === "https:" ? "wss" : "ws";
+      socket = new WebSocket(`${protocol}://${location.host}/ws`);
+
+      socket.addEventListener("open", () => {
+        setText("healthValue", "CONNECTED");
+        socket.send(JSON.stringify({ type: "request-metrics" }));
+      });
+
+      socket.addEventListener("message", (event) => {
+        const payload = JSON.parse(event.data);
+        if (payload.type === "snapshot") {
+          updateMetrics(payload.metrics);
+          if (payload.devices) {
+            deviceData.core2 = payload.devices.core2 || null;
+            deviceData.gray = payload.devices.gray || null;
+          } else if (payload.imu) {
+            const deviceKey = (payload.imu.device || "").toLowerCase().includes("gray") ? "gray" : "core2";
+            deviceData[deviceKey] = payload.imu;
+          }
+          renderSelectedDevice();
+          return;
+        }
+        if (payload.type === "imu") {
+          updateMetrics(payload.metrics);
+          if (payload.devices) {
+            deviceData.core2 = payload.devices.core2 || null;
+            deviceData.gray = payload.devices.gray || null;
+          } else if (payload.imu) {
+            const deviceKey = (payload.imu.device || "").toLowerCase().includes("gray") ? "gray" : "core2";
+            deviceData[deviceKey] = payload.imu;
+          }
+          renderSelectedDevice();
+          return;
+        }
+        if (payload.type === "metrics") {
+          updateMetrics(payload.metrics);
+          return;
+        }
+        if (payload.type === "status") {
+          document.getElementById("statusJson").textContent = JSON.stringify(payload.status, null, 2);
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        setText("healthValue", "RECONNECTING");
+        setTimeout(connectWebSocket, 1000);
+      });
+
+      socket.addEventListener("error", () => {
+        setText("healthValue", "ERROR");
+      });
+    }
+
+    async function copyPreText(id, buttonId) {
+      const text = document.getElementById(id).textContent;
+      const button = document.getElementById(buttonId);
+      try {
+        await navigator.clipboard.writeText(text);
+        const previous = button.textContent;
+        button.textContent = "Copied";
+        setTimeout(() => {
+          button.textContent = previous;
+        }, 1200);
+      } catch {
+        const previous = button.textContent;
+        button.textContent = "Copy failed";
+        setTimeout(() => {
+          button.textContent = previous;
+        }, 1200);
+      }
+    }
+
+    document.getElementById("refreshMetrics").addEventListener("click", () => {
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "request-metrics" }));
+      }
+    });
+
+    document.getElementById("requestStatus").addEventListener("click", () => {
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "request-status" }));
+      }
+    });
+    document.getElementById("copyImuJson").addEventListener("click", () => {
+      copyPreText("imuJson", "copyImuJson");
+    });
+    document.getElementById("copyMetricsJson").addEventListener("click", () => {
+      copyPreText("metricsJson", "copyMetricsJson");
+    });
+    document.getElementById("copyStatusJson").addEventListener("click", () => {
+      copyPreText("statusJson", "copyStatusJson");
+    });
+    document.getElementById("tabCore2").addEventListener("click", () => {
+      setSelectedDevice("core2");
+    });
+    document.getElementById("tabGray").addEventListener("click", () => {
+      setSelectedDevice("gray");
+    });
+
+    connectWebSocket();
+  </script>
+</body>
+</html>
